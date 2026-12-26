@@ -1,175 +1,283 @@
-const board = document.querySelector('.board');
+const board = document.querySelector(".board");
 const startButton = document.querySelector(".btn-start");
-const modal = document.querySelector('.modal');
+const restartButton = document.querySelector(".btn-restart");
+const pauseButton = document.querySelector(".btn-pause"); // optional
+
+const modal = document.querySelector(".modal");
 const startGameModal = document.querySelector(".start-game");
 const gameOverModal = document.querySelector(".game-over");
-const restartButton = document.querySelector(".btn-restart");
 
-const highScoreElement = document.querySelector("#high-score")
-const scoreElement = document.querySelector("#score")
-const timeElement = document.querySelector("#time")
+const highScoreElement = document.querySelector("#high-score");
+const scoreElement = document.querySelector("#score");
+const timeElement = document.querySelector("#time");
 
-const blockHeight = 50;
-const blockWidth = 50;
+const BLOCK_SIZE = 50;
+const TICK_MS = 180;
+const STORAGE_KEY = "highScore";
 
-let highScore = localStorage.getItem("highScore") || 0
-let score = 0
-let time = `00-00`
+const OPPOSITE_DIR = {
+    up: "down",
+    down: "up",
+    left: "right",
+    right: "left",
+};
 
-highScoreElement.innerText = highScore
+const KEY_TO_DIR = {
+    ArrowUp: "up",
+    w: "up",
+    W: "up",
+    ArrowDown: "down",
+    s: "down",
+    S: "down",
+    ArrowLeft: "left",
+    a: "left",
+    A: "left",
+    ArrowRight: "right",
+    d: "right",
+    D: "right",
+};
 
-const cols = Math.floor(board.clientWidth / blockWidth);
-const rows = Math.floor(board.clientHeight / blockHeight);
+let highScore = Number.parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10) || 0;
+let score = 0;
+let elapsedSeconds = 0;
+let status = "idle"; // "idle" | "running" | "paused" | "gameover"
 
-let intervalId = null;
+let gameIntervalId = null;
 let timerIntervalId = null;
 
-let food = {
-    x: Math.floor(Math.random() * rows), y: Math.floor(Math.random() * cols)
+const cols = Math.max(1, Math.floor(board.clientWidth / BLOCK_SIZE));
+const rows = Math.max(1, Math.floor(board.clientHeight / BLOCK_SIZE));
+
+const blocks = new Map();
+let snake = [];
+let direction = "right";
+let inputQueue = [];
+let food = null;
+
+highScoreElement.textContent = String(highScore);
+
+function cellKey(x, y) {
+    return `${x},${y}`;
 }
 
+function buildBoard() {
+    board.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    board.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
 
-const blocks = []
-let snake = [{
-    x: 2, y: 3
-}]
-let direction = 'down'
+    const fragment = document.createDocumentFragment();
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const block = document.createElement("div");
+            block.className = "block";
+            fragment.appendChild(block);
+            blocks.set(cellKey(x, y), block);
+        }
+    }
+    board.replaceChildren(fragment);
+}
 
-// for (let i = 0; i < rows * cols; i++) {
-//     const block = document.createElement('div');
-//     block.classList.add("block");
-//     board.appendChild(block);
-// }
+function formatTime(totalSeconds) {
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const secs = String(totalSeconds % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+}
 
-for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-        const block = document.createElement('div');
-        block.classList.add("block");
-        board.appendChild(block);
-        // block.innerText = `${row}-${col}`
-        blocks[`${row}-${col}`] = block
+function clearBoardClasses() {
+    for (const block of blocks.values()) {
+        block.classList.remove("fill", "head", "food");
     }
 }
 
-function render() {
-    let head = null;
+function spawnFood() {
+    const occupied = new Set(snake.map((seg) => cellKey(seg.x, seg.y)));
+    const freeCells = [];
 
-    blocks[`${food.x}-${food.y}`].classList.add("food");
-
-    if (direction === "left") {
-        head = { x: snake[0].x, y: snake[0].y - 1 }
-    } else if (direction === "right") {
-        head = { x: snake[0].x, y: snake[0].y + 1 }
-    } else if (direction === "down") {
-        head = { x: snake[0].x + 1, y: snake[0].y }
-    } else if (direction === "up") {
-        head = { x: snake[0].x - 1, y: snake[0].y }
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const key = cellKey(x, y);
+            if (!occupied.has(key)) {
+                freeCells.push({ x, y });
+            }
+        }
     }
 
-    // Wall collision logic
-    if (head.x < 0 || head.x >= rows || head.y < 0 || head.y >= cols) {
-    
-        clearInterval(intervalId);
+    if (freeCells.length === 0) return null;
+    return freeCells[Math.floor(Math.random() * freeCells.length)];
+}
 
-        modal.style.display = "flex"
-        startGameModal.style.display = "none"
-        gameOverModal.style.display = "flex"
+function stopLoops() {
+    clearInterval(gameIntervalId);
+    clearInterval(timerIntervalId);
+    gameIntervalId = null;
+    timerIntervalId = null;
+}
 
+function startLoops() {
+    stopLoops();
+
+    gameIntervalId = setInterval(tick, TICK_MS);
+    timerIntervalId = setInterval(() => {
+        elapsedSeconds += 1;
+        timeElement.textContent = formatTime(elapsedSeconds);
+    }, 1000);
+}
+
+function showModal(mode) {
+    modal.style.display = "flex";
+    startGameModal.style.display = mode === "start" ? "flex" : "none";
+    gameOverModal.style.display = mode === "gameover" ? "flex" : "none";
+}
+
+function hideModal() {
+    modal.style.display = "none";
+}
+
+function draw() {
+    clearBoardClasses();
+
+    if (food) {
+        blocks.get(cellKey(food.x, food.y))?.classList.add("food");
+    }
+
+    snake.forEach((seg, index) => {
+        const block = blocks.get(cellKey(seg.x, seg.y));
+        if (!block) return;
+        block.classList.add("fill");
+        if (index === 0) block.classList.add("head");
+    });
+}
+
+function resetState() {
+    stopLoops();
+
+    const startX = Math.min(2, cols - 1);
+    const startY = Math.min(3, rows - 1);
+    snake = [{ x: startX, y: startY }];
+    direction = cols > 1 ? "right" : "down";
+    inputQueue = [];
+
+    score = 0;
+    elapsedSeconds = 0;
+    scoreElement.textContent = "0";
+    timeElement.textContent = "00:00";
+    highScoreElement.textContent = String(highScore);
+
+    food = spawnFood();
+    draw();
+}
+
+function finishGame() {
+    status = "gameover";
+    stopLoops();
+    if (pauseButton) {
+        pauseButton.disabled = true;
+        pauseButton.textContent = "Pause";
+    }
+    showModal("gameover");
+}
+
+function queueDirection(nextDir) {
+    const referenceDir = inputQueue.length ? inputQueue[inputQueue.length - 1] : direction;
+    if (nextDir === referenceDir || OPPOSITE_DIR[referenceDir] === nextDir) {
+        return;
+    }
+    if (inputQueue.length < 2) {
+        inputQueue.push(nextDir);
+    }
+}
+
+function tick() {
+    if (status !== "running") return;
+
+    if (inputQueue.length > 0) {
+        direction = inputQueue.shift();
+    }
+
+    const head = snake[0];
+    const nextHead = { x: head.x, y: head.y };
+
+    if (direction === "left") nextHead.x -= 1;
+    else if (direction === "right") nextHead.x += 1;
+    else if (direction === "up") nextHead.y -= 1;
+    else if (direction === "down") nextHead.y += 1;
+
+    // Wall collision
+    if (nextHead.x < 0 || nextHead.x >= cols || nextHead.y < 0 || nextHead.y >= rows) {
+        finishGame();
         return;
     }
 
-    // Food consume logic
-    if (head.x == food.x && head.y == food.y) {
-        blocks[`${food.x}-${food.y}`].classList.remove("food");
+    const willEat = food && nextHead.x === food.x && nextHead.y === food.y;
+    const bodyToCheck = willEat ? snake : snake.slice(0, -1);
 
-        food = {
-            x: Math.floor(Math.random() * rows), y: Math.floor(Math.random() * cols)
-        }
-        blocks[`${food.x}-${food.y}`].classList.add("food");
-        snake.unshift(head)
-
-        score += 10
-        scoreElement.innerText = score;
-
-        if (score > highScore ) {
-            highScore = score
-            localStorage.setItem("highScore", highScore.toString())
-        }
+    // Self collision
+    if (bodyToCheck.some((seg) => seg.x === nextHead.x && seg.y === nextHead.y)) {
+        finishGame();
+        return;
     }
 
-    snake.forEach(segment => {
-        blocks[`${segment.x}-${segment.y}`].classList.remove("fill");
-    })
+    snake.unshift(nextHead);
 
-    snake.unshift(head)
-    snake.pop()
+    if (willEat) {
+        score += 10;
+        scoreElement.textContent = String(score);
 
-    snake.forEach(segment => {
-        blocks[`${segment.x}-${segment.y}`].classList.add("fill");
-    })
-}
-
-startButton.addEventListener("click", () => {
-    modal.style.display = "none"
-    intervalId = setInterval(() => { render() }, 300)
-    timerIntervalId = setInterval(() => {
-        let [min, sec] = time.split("-").map(Number)
-
-        if (sec == 59) {
-            min += 1
-            sec = 0
-        } else {
-            sec += 1
+        if (score > highScore) {
+            highScore = score;
+            highScoreElement.textContent = String(highScore);
+            localStorage.setItem(STORAGE_KEY, String(highScore));
         }
 
-        time = `${min}-${sec}`
-        timeElement.innerText = time
-    }, 1000)
-})
-
-restartButton.addEventListener("click", restartGame)
-
-function restartGame () {
-    blocks[`${food.x}-${food.y}`].classList.remove("food");
-    snake.forEach(segment => {
-        blocks[`${segment.x}-${segment.y}`].classList.remove("fill");
-    })
-
-    direction = "down"
-
-    score = 0
-    time = `00-00`
-
-    scoreElement.innerText = score
-    timeElement.innerText = time
-    highScoreElement.innerText = highScore
-
-    modal.style.display = "none"
-    snake = [ {x: 2, y: 4}]
-    food = {
-            x: Math.floor(Math.random() * rows), y: Math.floor(Math.random() * cols)
+        food = spawnFood();
+        if (!food) {
+            finishGame();
+            return;
         }
-    
-    intervalId = setInterval(() => { render() }, 300)
-}
-
-
-
-addEventListener("keydown", (event) => {
-    if (event.key == "ArrowUp") {
-        direction = "up"
-    } else if (event.key == "ArrowDown") {
-        direction = "down"
-    } else if (event.key == "ArrowLeft") {
-        direction = "left"
-    } else if (event.key == "ArrowRight") {
-        direction = "right"
+    } else {
+        snake.pop();
     }
 
-})
+    draw();
+}
 
-// console.log(board.clientHeight);
-// console.log(board.clientWidth);
-// console.log(cols);
-// console.log(rows);
-// console.log(rows*cols);
+function startOrRestartGame() {
+    resetState();
+    status = "running";
+    hideModal();
+    if (pauseButton) {
+        pauseButton.disabled = false;
+        pauseButton.textContent = "Pause";
+    }
+    startLoops();
+}
+
+function togglePause() {
+    if (status === "running") {
+        status = "paused";
+        stopLoops();
+        if (pauseButton) pauseButton.textContent = "Resume";
+    } else if (status === "paused") {
+        status = "running";
+        if (pauseButton) pauseButton.textContent = "Pause";
+        startLoops();
+    }
+}
+
+document.addEventListener("keydown", (event) => {
+    const nextDir = KEY_TO_DIR[event.key];
+    if (nextDir) {
+        event.preventDefault();
+        queueDirection(nextDir);
+        return;
+    }
+
+    if (event.key === " " || event.key === "p" || event.key === "P") {
+        if (status === "running" || status === "paused") {
+            event.preventDefault();
+            togglePause();
+        }
+    }
+});
+
+startButton?.addEventListener("click", startOrRestartGame);
+restartButton
