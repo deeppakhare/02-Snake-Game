@@ -280,4 +280,5 @@ document.addEventListener("keydown", (event) => {
 });
 
 startButton?.addEventListener("click", startOrRestartGame);
-restartButton
+restartButton?.addEventListener("click", startOrRestartGame);
+pauseButton?.addEventListener("click", togglePause);
