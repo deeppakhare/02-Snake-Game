@@ -25,8 +25,8 @@ snake-game/
 
 1. Clone or download the repository:
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/snake-game.git
-   cd snake-game
+   git clone https://github.com/deeppakhare/02-Snake-Game.git
+   cd 02-Snake-Game
    ```
 2. Open `index.html` directly in your browser, or serve it with a local static server (for example, VS Code **Live Server** or Python):
    ```bash
@@ -52,4 +52,3 @@ snake-game/
 ## License
 
 This project is open source—feel free to add a `LICENSE` file (such as MIT) if you plan to share it publicly.
-opencode
