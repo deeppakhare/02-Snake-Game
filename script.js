@@ -11,6 +11,8 @@ const highScoreElement = document.querySelector("#high-score");
 const scoreElement = document.querySelector("#score");
 const timeElement = document.querySelector("#time");
 const difficultySelect = document.querySelector("#difficulty");
+const finalScoreElement = document.querySelector("#final-score");
+const newBestBadge = document.querySelector("#new-best-badge");
 
 const BLOCK_SIZE = 50;
 const TICK_MS = 180;
@@ -40,6 +42,7 @@ const KEY_TO_DIR = {
 
 let highScore = Number.parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10) || 0;
 let score = 0;
+let isNewHighScore = false;
 let elapsedSeconds = 0;
 let status = "idle"; // "idle" | "running" | "paused" | "gameover"
 
@@ -158,6 +161,7 @@ function resetState() {
     inputQueue = [];
 
     score = 0;
+    isNewHighScore = false;
     elapsedSeconds = 0;
     scoreElement.textContent = "0";
     timeElement.textContent = "00:00";
@@ -174,6 +178,8 @@ function finishGame() {
         pauseButton.disabled = true;
         pauseButton.textContent = "Pause";
     }
+    finalScoreElement.textContent = String(score);
+    newBestBadge.hidden = !isNewHighScore;
     showModal("gameover");
 }
 
@@ -224,6 +230,7 @@ function tick() {
         scoreElement.textContent = String(score);
 
         if (score > highScore) {
+            isNewHighScore = true;
             highScore = score;
             highScoreElement.textContent = String(highScore);
             localStorage.setItem(STORAGE_KEY, String(highScore));
