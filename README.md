@@ -52,3 +52,4 @@ snake-game/
 ## License
 
 This project is open source—feel free to add a `LICENSE` file (such as MIT) if you plan to share it publicly.
+opencode
