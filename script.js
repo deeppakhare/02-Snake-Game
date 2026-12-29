@@ -10,6 +10,7 @@ const gameOverModal = document.querySelector(".game-over");
 const highScoreElement = document.querySelector("#high-score");
 const scoreElement = document.querySelector("#score");
 const timeElement = document.querySelector("#time");
+const difficultySelect = document.querySelector("#difficulty");
 
 const BLOCK_SIZE = 50;
 const TICK_MS = 180;
@@ -115,7 +116,7 @@ function stopLoops() {
 function startLoops() {
     stopLoops();
 
-    gameIntervalId = setInterval(tick, TICK_MS);
+    gameIntervalId = setInterval(tick, Number(difficultySelect?.value) || TICK_MS);
     timerIntervalId = setInterval(() => {
         elapsedSeconds += 1;
         timeElement.textContent = formatTime(elapsedSeconds);
