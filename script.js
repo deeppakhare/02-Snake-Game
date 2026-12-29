@@ -279,6 +279,10 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
+document.querySelectorAll(".dpad-btn").forEach((button) => {
+    button.addEventListener("click", () => queueDirection(button.dataset.dir));
+});
+
 startButton?.addEventListener("click", startOrRestartGame);
 restartButton?.addEventListener("click", startOrRestartGame);
 pauseButton?.addEventListener("click", togglePause);
