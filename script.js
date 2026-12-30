@@ -271,6 +271,9 @@ function togglePause() {
     }
 }
 
+buildBoard();
+resetState();
+
 document.addEventListener("keydown", (event) => {
     const nextDir = KEY_TO_DIR[event.key];
     if (nextDir) {
