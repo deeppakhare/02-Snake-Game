@@ -13,6 +13,7 @@ const timeElement = document.querySelector("#time");
 const difficultySelect = document.querySelector("#difficulty");
 const finalScoreElement = document.querySelector("#final-score");
 const newBestBadge = document.querySelector("#new-best-badge");
+const soundButton = document.querySelector(".btn-sound");
 
 const BLOCK_SIZE = 50;
 const TICK_MS = 180;
@@ -48,6 +49,8 @@ let status = "idle"; // "idle" | "running" | "paused" | "gameover"
 
 let gameIntervalId = null;
 let timerIntervalId = null;
+let soundEnabled = true;
+let audioContext = null;
 
 const cols = Math.max(1, Math.floor(board.clientWidth / BLOCK_SIZE));
 const rows = Math.max(1, Math.floor(board.clientHeight / BLOCK_SIZE));
@@ -84,6 +87,49 @@ function formatTime(totalSeconds) {
     const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
     const secs = String(totalSeconds % 60).padStart(2, "0");
     return `${mins}:${secs}`;
+}
+
+function playTone(frequency, duration, wave = "sine", volume = 0.05) {
+    if (!soundEnabled) return;
+
+    try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        audioContext ??= new AudioContextClass();
+        if (audioContext.state === "suspended") audioContext.resume();
+
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = wave;
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(volume, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+        oscillator.connect(gain).connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + duration);
+    } catch {
+        // Ignore audio errors so the game keeps working without sound.
+    }
+}
+
+function playSound(event) {
+    if (event === "eat") {
+        playTone(660, 0.08, "square");
+    } else if (event === "start") {
+        playTone(440, 0.1);
+    } else if (event === "gameover") {
+        playTone(180, 0.3, "sawtooth");
+    }
+}
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    if (soundButton) {
+        soundButton.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+        soundButton.setAttribute("aria-pressed", String(soundEnabled));
+    }
+    if (soundEnabled) playTone(520, 0.06);
 }
 
 function clearBoardClasses() {
@@ -173,6 +219,7 @@ function resetState() {
 
 function finishGame() {
     status = "gameover";
+    playSound("gameover");
     stopLoops();
     if (pauseButton) {
         pauseButton.disabled = true;
@@ -227,6 +274,7 @@ function tick() {
 
     if (willEat) {
         score += 10;
+        playSound("eat");
         scoreElement.textContent = String(score);
 
         if (score > highScore) {
@@ -256,6 +304,7 @@ function startOrRestartGame() {
         pauseButton.disabled = false;
         pauseButton.textContent = "Pause";
     }
+    playSound("start");
     startLoops();
 }
 
@@ -297,3 +346,4 @@ document.querySelectorAll(".dpad-btn").forEach((button) => {
 startButton?.addEventListener("click", startOrRestartGame);
 restartButton?.addEventListener("click", startOrRestartGame);
 pauseButton?.addEventListener("click", togglePause);
+soundButton?.addEventListener("click", toggleSound);
