@@ -7,7 +7,8 @@ A classic browser-based Snake game built with HTML5, CSS3, and vanilla JavaScrip
 - **Dynamic Grid Board:** Calculates rows and columns from the board dimensions and renders cells with CSS Grid.
 - **Persistent High Score:** Saves and loads the high score automatically using `localStorage`.
 - **Live HUD:** Tracks **High Score**, **Score**, and **Time** (`MM:SS`).
-- **Smooth Controls & Input Queue:** Supports Arrow keys and `WASD`, prevents accidental 180° self-reversals, and includes `Space` / `P` pause support (when wired to the enhanced script).
+- **Smooth Controls & Input Queue:** Supports Arrow keys and `WASD`, prevents accidental 180° self-reversals, includes `Space` / `P` pause support, and provides on-screen D-pad buttons for touch devices.
+- **Difficulty & Sound:** Choose Chill, Classic, or Turbo speed, and toggle retro sound effects on or off.
 - **Collision & Growth Logic:** Handles wall collisions, self-collisions, safe food spawning (avoiding occupied cells), and distinct snake-head styling.
 - **Modals & Restart Flow:** Clean Start and Game Over overlays with instant replay.
 
@@ -42,7 +43,8 @@ snake-game/
 | `ArrowDown` / `S` | Move Down |
 | `ArrowLeft` / `A` | Move Left |
 | `ArrowRight` / `D` | Move Right |
-| `Space` / `P` | Pause / Resume *(if enabled in `script.js`)* |
+| `Space` / `P` | Pause / Resume |
+| On-screen D-pad | Move (touch devices) |
 
 ## Customization
 

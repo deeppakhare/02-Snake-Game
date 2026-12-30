@@ -162,13 +162,22 @@ function stopLoops() {
     timerIntervalId = null;
 }
 
+function startGameLoop() {
+    clearInterval(gameIntervalId);
+    gameIntervalId = setInterval(tick, Number(difficultySelect?.value) || TICK_MS);
+}
+
+function renderTime() {
+    timeElement.textContent = formatTime(elapsedSeconds);
+    timeElement.dateTime = `PT${elapsedSeconds}S`;
+}
+
 function startLoops() {
     stopLoops();
-
-    gameIntervalId = setInterval(tick, Number(difficultySelect?.value) || TICK_MS);
+    startGameLoop();
     timerIntervalId = setInterval(() => {
         elapsedSeconds += 1;
-        timeElement.textContent = formatTime(elapsedSeconds);
+        renderTime();
     }, 1000);
 }
 
@@ -210,7 +219,7 @@ function resetState() {
     isNewHighScore = false;
     elapsedSeconds = 0;
     scoreElement.textContent = "0";
-    timeElement.textContent = "00:00";
+    renderTime();
     highScoreElement.textContent = String(highScore);
 
     food = spawnFood();
@@ -326,8 +335,10 @@ resetState();
 document.addEventListener("keydown", (event) => {
     const nextDir = KEY_TO_DIR[event.key];
     if (nextDir) {
-        event.preventDefault();
-        queueDirection(nextDir);
+        if (status === "running") {
+            event.preventDefault();
+            queueDirection(nextDir);
+        }
         return;
     }
 
@@ -340,7 +351,17 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.querySelectorAll(".dpad-btn").forEach((button) => {
-    button.addEventListener("click", () => queueDirection(button.dataset.dir));
+    button.addEventListener("click", () => {
+        if (status === "running") queueDirection(button.dataset.dir);
+    });
+});
+
+difficultySelect?.addEventListener("change", () => {
+    if (status === "running") startGameLoop();
+});
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden && status === "running") togglePause();
 });
 
 startButton?.addEventListener("click", startOrRestartGame);
