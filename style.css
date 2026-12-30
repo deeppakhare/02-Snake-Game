@@ -171,6 +171,7 @@ section {
     backdrop-filter: blur(6px);
 }
 
+.modal[hidden],
 .modal [hidden] {
     display: none !important;
 }

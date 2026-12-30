@@ -127,13 +127,13 @@ function startLoops() {
 }
 
 function showModal(mode) {
-    modal.style.display = "flex";
-    startGameModal.style.display = mode === "start" ? "flex" : "none";
-    gameOverModal.style.display = mode === "gameover" ? "flex" : "none";
+    modal.hidden = false;
+    startGameModal.hidden = mode !== "start";
+    gameOverModal.hidden = mode !== "gameover";
 }
 
 function hideModal() {
-    modal.style.display = "none";
+    modal.hidden = true;
 }
 
 function draw() {
